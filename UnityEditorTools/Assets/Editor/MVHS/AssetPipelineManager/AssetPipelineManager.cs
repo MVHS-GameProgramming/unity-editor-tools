@@ -29,6 +29,7 @@ namespace MVHS
             public FolderState state;
             public int diskFileCount;
             public int expectedFileCount;
+            public int missingFileCount;
         }
 
         /// <summary>
@@ -103,43 +104,7 @@ namespace MVHS
 
         private void LoadCombinedManifest()
         {
-            m_ExpectedFiles.Clear();
-            string diskManifestPath = AssetPipelineConfig.GetDiskPath(AssetPipelineConfig.GetManifestFolderAssetPath());
-
-            if (!Directory.Exists(diskManifestPath))
-                return;
-
-            string[] manifestFiles = Directory.GetFiles(diskManifestPath, "*.json");
-
-            foreach (string file in manifestFiles)
-            {
-                // Skip package_urls.json — it's not a manifest.
-                if (Path.GetFileName(file) == "package_urls.json") continue;
-
-                try
-                {
-                    string json = File.ReadAllText(file);
-                    var manifest = JsonUtility.FromJson<AssetPipelineManifest>(json);
-
-                    if (manifest?.folders == null) continue;
-
-                    foreach (var folder in manifest.folders)
-                    {
-                        if (!m_ExpectedFiles.ContainsKey(folder.folderPath))
-                            m_ExpectedFiles[folder.folderPath] = new List<string>();
-
-                        foreach (string f in folder.files)
-                        {
-                            if (!m_ExpectedFiles[folder.folderPath].Contains(f))
-                                m_ExpectedFiles[folder.folderPath].Add(f);
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning($"[AssetPipelineManager] Could not read manifest {file}: {e.Message}");
-                }
-            }
+            m_ExpectedFiles = ManifestLoader.LoadCombinedManifest();
         }
 
         // -------------------------------------------------------------------------
@@ -159,8 +124,7 @@ namespace MVHS
 
             foreach (string folder in AssetPipelineConfig.projectFolders)
             {
-                string projectRoot = Path.GetDirectoryName(Application.dataPath);
-                string diskPath = Path.Combine(projectRoot, folder).Replace("\\", "/");
+                string diskPath = AssetPipelineConfig.GetDiskPath(folder);
 
                 bool existsOnDisk = Directory.Exists(diskPath);
                 int diskCount = 0;
@@ -169,7 +133,10 @@ namespace MVHS
                 {
                     foreach (string file in Directory.GetFiles(diskPath, "*.*", SearchOption.AllDirectories))
                     {
-                        if (!file.EndsWith(".meta")) diskCount++;
+                        if (!file.EndsWith(".meta"))
+                        {
+                            diskCount++;
+                        }
                     }
                 }
 
@@ -181,7 +148,10 @@ namespace MVHS
                 {
                     foreach (string expectedFile in m_ExpectedFiles[folder])
                     {
-                        if (!AssetPathExists(expectedFile)) missingCount++;
+                        if (!AssetPathExists(expectedFile))
+                        {
+                            missingCount++;
+                        }
                     }
                 }
 
@@ -200,7 +170,8 @@ namespace MVHS
                     path = folder,
                     state = state,
                     diskFileCount = diskCount,
-                    expectedFileCount = expectedCount
+                    expectedFileCount = expectedCount,
+                    missingFileCount = missingCount
                 });
             }
         }
@@ -216,7 +187,6 @@ namespace MVHS
             string diskManifestPath = AssetPipelineConfig.GetDiskPath(AssetPipelineConfig.GetManifestFolderAssetPath());
             if (!Directory.Exists(diskManifestPath)) return;
 
-            // Load the URL map once.
             PackageUrlMap urlMap = LoadPackageUrlMap(diskManifestPath);
 
             // Collect all manifest files, sort newest first by last-write time.
@@ -366,7 +336,7 @@ namespace MVHS
                     case FolderState.NeedsImport:
                         icon = "⬇";
                         tooltip = "Manifest expects " + status.expectedFileCount + " file(s) — import the asset package";
-                        countLabel = "need " + (status.expectedFileCount - status.diskFileCount);
+                        countLabel = "need " + status.missingFileCount;
                         break;
 
                     case FolderState.EmptyNoManifest:
@@ -521,24 +491,6 @@ namespace MVHS
 
             AssetDatabase.ImportPackage(openPath, true);
             Debug.Log($"[AssetPipelineManager] Import started from {openPath}");
-        }
-
-        // -------------------------------------------------------------------------
-        // Utility
-        // -------------------------------------------------------------------------
-
-        private void EnsureFolderExists(string assetPath)
-        {
-            string[] parts = assetPath.Split('/');
-            string current = parts[0];
-
-            for (int i = 1; i < parts.Length; i++)
-            {
-                string next = current + "/" + parts[i];
-                if (!AssetDatabase.IsValidFolder(next))
-                    AssetDatabase.CreateFolder(current, parts[i]);
-                current = next;
-            }
         }
     }
 }

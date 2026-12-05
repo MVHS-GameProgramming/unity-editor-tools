@@ -22,7 +22,7 @@ namespace MVHS
     [InitializeOnLoad]
     public static class AssetPipelineStartupCheck
     {
-        //[MenuItem("Tools/MVHS/Asset Pipeline Startup Check")]
+        [MenuItem("Tools/MVHS/Asset Pipeline Startup Check")]
         public static void RunCheck()
         {
             RunStartupCheck(true);
@@ -35,25 +35,12 @@ namespace MVHS
 
         private static void RunStartupCheck(bool showNoMissingDialog)
         {
-            // Load and combine all manifests.
-            var expectedFiles = LoadCombinedManifest();
-
-            // Check each configured folder.
+            var expectedFiles = ManifestLoader.LoadCombinedManifest();
             var foldersNeedingImport = new List<string>();
             int totalExpectedFiles = 0;
 
             foreach (string folder in AssetPipelineConfig.projectFolders)
             {
-                string diskPath = AssetPipelineConfig.GetDiskPath(folder);
-
-                bool existsOnDisk = Directory.Exists(diskPath);
-
-                int diskCount = 0;
-                if (existsOnDisk)
-                {
-                    diskCount = Directory.GetFiles(diskPath, "*.*", SearchOption.AllDirectories)
-                        .Count(f => !f.EndsWith(".meta"));
-                }
 
                 // Only flag it if a manifest says files should be here.
                 bool hasManifestEntry = expectedFiles.ContainsKey(folder);
@@ -95,7 +82,7 @@ namespace MVHS
                 return;
             }
 
-            // Build warning message.
+
             string folderList = string.Join("\n", foldersNeedingImport);
 
             string message =
@@ -124,55 +111,5 @@ namespace MVHS
                 "Do not save scenes until assets are imported.");
         }
 
-        /// <summary>
-        /// Reads every manifest JSON file in the manifest folder and merges
-        /// them into a single dictionary of folder -> expected file list.
-        /// </summary>
-        private static Dictionary<string, List<string>> LoadCombinedManifest()
-        {
-            Dictionary<string, List<string>> combined = new Dictionary<string, List<string>>();
-            string diskManifestPath = AssetPipelineConfig.GetDiskPath(AssetPipelineConfig.GetManifestFolderAssetPath());
-
-            if (!Directory.Exists(diskManifestPath))
-            {
-                return combined;
-            }
-
-            string[] manifestFiles = Directory.GetFiles(diskManifestPath, "*.json");
-
-            foreach (string file in manifestFiles)
-            {
-                try
-                {
-                    string json = File.ReadAllText(file);
-                    var manifest = JsonUtility.FromJson<AssetPipelineManifest>(json);
-
-                    if (manifest?.folders == null) continue;
-
-                    foreach (var folder in manifest.folders)
-                    {
-                        if (!combined.ContainsKey(folder.folderPath))
-                        {
-                            combined[folder.folderPath] = new List<string>();
-                        }
-
-                        foreach (string f in folder.files)
-                        {
-                            if (!combined[folder.folderPath].Contains(f))
-                            {
-                                combined[folder.folderPath].Add(f);
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    Debug.LogWarning(
-                        $"[AssetPipelineStartupCheck] Could not read manifest {Path.GetFileName(file)}: {e.Message}");
-                }
-            }
-
-            return combined;
-        }
     }
 }

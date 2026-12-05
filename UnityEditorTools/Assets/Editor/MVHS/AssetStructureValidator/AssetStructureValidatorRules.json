@@ -43,12 +43,12 @@
     {
       "extension": ".anim",
       "requiredFolder": "Animations",
-      "description": "Animation clips go under Project/Animations/Clips/"
+      "description": "Animation clips go under Project/Animations/"
     },
     {
       "extension": ".controller",
-      "requiredFolder": "Animations",
-      "description": "Animator controllers go under Project/Animations/Controllers/"
+      "requiredFolder": "Animators",
+      "description": "Animator controllers go under Project/Animators/"
     },
     {
       "extension": ".prefab",
@@ -87,6 +87,16 @@
     },
     {
       "extension": ".ttf",
+      "requiredFolder": "Art",
+      "description": "Fonts go under Project/Art/Fonts/"
+    },
+    {
+      "extension": ".tiff",
+      "requiredFolder": "Art",
+      "description": "Fonts go under Project/Art/Fonts/"
+    },
+    {
+      "extension": ".tif",
       "requiredFolder": "Art",
       "description": "Fonts go under Project/Art/Fonts/"
     },

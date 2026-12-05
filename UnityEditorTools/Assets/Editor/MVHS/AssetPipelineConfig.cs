@@ -29,6 +29,7 @@ namespace MVHS
             "Assets/Project/Art/Sprites/",
             "Assets/Project/Art/Textures/",
             "Assets/Project/Art/VFX/",
+            "Assets/Project/Art/Fonts/",
 
             "Assets/Project/Audio/",
             "Assets/Project/Audio/Music/",
@@ -45,7 +46,7 @@ namespace MVHS
         public static string[] binaryExtensions =
         {
             ".png", ".jpg", ".jpeg", ".tga", ".psd", ".bmp", ".exr", ".hdr",
-            ".tiff", ".tif",
+            ".tiff", ".tif", ".ttf", ".otf",
             ".wav", ".mp3",
             ".ogg", ".aiff", ".aif",
             ".fbx", ".obj", ".blend", ".dae", ".3ds",
@@ -64,6 +65,20 @@ namespace MVHS
             string diskPath = Path.Combine(projectRoot, folder);
             diskPath = diskPath.Replace("\\", "/");
             return diskPath;
+        }
+
+        // Get the directory in projectFolders that are parent to path
+        public static string GetOwningProjectFolder(string path)
+        {
+            string best = null;
+            foreach (string folder in projectFolders)
+            {
+                if (path.StartsWith(folder, System.StringComparison.Ordinal) && (best == null || folder.Length > best.Length))
+                {
+                    best = folder;
+                }
+            }
+            return best;
         }
     }
 }

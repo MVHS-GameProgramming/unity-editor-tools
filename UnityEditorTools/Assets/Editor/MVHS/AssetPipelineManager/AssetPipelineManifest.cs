@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
+using UnityEngine;
 
 namespace MVHS
 {
@@ -47,6 +49,68 @@ namespace MVHS
         /// Paths are relative to Assets/.
         /// </summary>
         public List<string> files = new List<string>();
+    }
+
+    public static class ManifestLoader
+    {
+        public static Dictionary<string, List<string>> LoadCombinedManifest()
+        {
+            Dictionary<string, List<string>> combined = new Dictionary<string, List<string>>();
+            string diskManifestPath = AssetPipelineConfig.GetDiskPath(AssetPipelineConfig.GetManifestFolderAssetPath());
+
+            if (!Directory.Exists(diskManifestPath))
+            {
+                return combined;
+            }
+
+            string[] manifestFiles = Directory.GetFiles(diskManifestPath, "*.json");
+
+            foreach (string file in manifestFiles)
+            {
+                // Skip the json that stores the unity packages location on google drive.
+                if (Path.GetFileName(file) == "package_urls.json")
+                {
+                    continue;
+                }
+
+                try
+                {
+                    string json = File.ReadAllText(file);
+                    var manifest = JsonUtility.FromJson<AssetPipelineManifest>(json);
+
+                    if (manifest?.folders == null)
+                    {
+                        continue;
+                    }
+                        
+                    foreach (var folder in manifest.folders)
+                    {
+                        string key = AssetPipelineConfig.GetOwningProjectFolder(folder.folderPath);
+                        if (key == null) continue;
+
+                        if (!combined.ContainsKey(key))
+                        {
+                            combined[key] = new List<string>();
+                        }
+
+                        foreach (string f in folder.files)
+                        {
+                            if (!combined[key].Contains(f))
+                            {
+                                combined[key].Add(f);
+                            }
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    Debug.LogWarning(
+                        $"[ManifestLoader] Could not read manifest {Path.GetFileName(file)}: {e.Message}");
+                }
+            }
+
+            return combined;
+        }
     }
 
 }
