@@ -22,7 +22,7 @@ namespace MVHS
     [InitializeOnLoad]
     public static class AssetPipelineStartupCheck
     {
-        [MenuItem("Tools/MVHS/Asset Pipeline Startup Check")]
+        [MenuItem("Tools/MVHS/Utilities/Asset Pipeline Startup Check", false, 101)]
         public static void RunCheck()
         {
             RunStartupCheck(true);

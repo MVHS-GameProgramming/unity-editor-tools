@@ -256,11 +256,29 @@ namespace MVHS
         private void RunProjectScan()
         {
             ScanResults results = DependencyScanner.Scan("Assets/Project", _validatorRules);
+            LibraryCheckResult libraries = LibraryRegistry.Check();
+
+            List<string> projectScanProblems = new List<string>();
+            if (!results.HasScanned)
+            {
+                projectScanProblems.Add("✗ Unable to scan project files. Ensure you are using project directory created from Project Directory Creator");
+            }
             if (results.failCount > 0)
             {
-                _scanStatus = StepStatus.Fail;
-                _scanMessage = $"✗ {results.failCount} asset(s) in the wrong folder. Fix them in the Asset Structure Validator before continuing.";
+                projectScanProblems.Add($"✗ {results.failCount} asset(s) in the wrong folder. Fix them in the Asset Structure Validator before continuing.");
+            }
+            if (libraries.errors.Count > 0)
+            {
+                foreach (string error in libraries.errors)
+                {
+                    projectScanProblems.Add("✗ " + error);
+                }
+            }
 
+            if (projectScanProblems.Count > 0)
+            {
+                _scanStatus = StepStatus.Fail;
+                _scanMessage = string.Join("\n", projectScanProblems);
                 // Reset downstream steps
                 _refCheckStatus = StepStatus.Pending;
                 _refCheckMessage = "";
@@ -270,11 +288,31 @@ namespace MVHS
                 _exportStatus = StepStatus.Pending;
                 _urlStatus = StepStatus.Pending;
                 _urlMessage = "";
+
+                foreach (string problem in projectScanProblems)
+                {
+                    Debug.LogError($"[PrePRChecklist] {problem}");
+                }
             }
             else
             {
                 _scanStatus = StepStatus.Pass;
                 _scanMessage = $"✓ {results.passCount} asset(s) passed. No violations found.";
+
+                if (results.excludedCount > 0)
+                {
+                    _scanMessage += $"\nℹ {results.excludedCount} asset(s) in Libraries/ were skipped. Third-party libraries keep their own layout.";
+                }
+
+                if (libraries.libraryCount > 0)
+                {
+                    string noun = libraries.libraryCount == 1 ? "library" : "libraries";
+                    _scanMessage += $"\n✓ {libraries.libraryCount} {noun} documented in library.json.";
+                }
+                foreach (string warning in libraries.warnings)
+                {
+                    _scanMessage += "\n⚠ " + warning;
+                }
             }
         }
 

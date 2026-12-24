@@ -28,6 +28,7 @@ namespace MVHS
                 EnsureFolderExists(folder);
                 createdFolders.Add(folder);
             }
+            LibraryRegistry.EnsureRegistryExists();
             AssetDatabase.Refresh();
 
             // Display number of folders, and folder names that were created

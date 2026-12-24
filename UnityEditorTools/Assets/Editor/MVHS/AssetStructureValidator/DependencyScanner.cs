@@ -31,13 +31,14 @@ namespace MVHS
         public int passCount;
         public int failCount;
         public int noRuleCount;
+        public int excludedCount;
         public List<DependencyResult> dependencyResults = new List<DependencyResult>();
 
         public bool HasScanned
         {
             get
             {
-                return passCount > 0 || failCount > 0 || noRuleCount > 0 || dependencyResults.Count > 0;
+                return passCount > 0 || failCount > 0 || noRuleCount > 0 || excludedCount > 0 || dependencyResults.Count > 0;
             }
         }
 
@@ -46,6 +47,7 @@ namespace MVHS
             passCount = 0;
             failCount = 0;
             noRuleCount = 0;
+            excludedCount = 0;
             dependencyResults.Clear();
         }
     }
@@ -97,26 +99,37 @@ namespace MVHS
 
         public static ScanResults Scan(String rootFolder, ValidatorRules validatorRules)
         {
-            // Get all asset paths under the root folder, excluding Dev
-            string[] allAssetGuids = AssetDatabase.FindAssets("", new[] { rootFolder });
-
+            string[] allAssetGuids = null;
             HashSet<string> allPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            foreach (string guid in allAssetGuids)
+            if (!string.IsNullOrEmpty(rootFolder) && AssetDatabase.IsValidFolder(rootFolder))
             {
-                string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                // Get all asset paths under the root folder, excluding Dev 
+                allAssetGuids = AssetDatabase.FindAssets("", new[] { rootFolder });
+            }
+            else
+            {
+                Debug.LogError($"[AssetValidator] Root folder 'Assets/Project' was not found. Run Project Directory Creator.");
+            }
 
-                if (assetPath.Contains("Assets/Project/Dev/", StringComparison.OrdinalIgnoreCase))
-                    continue; // skip Dev assets as direct scan targets
-
-                allPaths.Add(assetPath);
-
-                // Dependencies of non-Dev assets are always included, even if they're in Dev
-                string[] dependencies = AssetDatabase.GetDependencies(assetPath, recursive: true);
-                foreach (string dep in dependencies)
+            if (allAssetGuids != null)
+            {
+                foreach (string guid in allAssetGuids)
                 {
-                    if (dep.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
-                        allPaths.Add(dep); // no Dev skip here
+                    string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+
+                    if (assetPath.Contains("Assets/Project/Dev/", StringComparison.OrdinalIgnoreCase))
+                        continue; // skip Dev assets as direct scan targets
+
+                    allPaths.Add(assetPath);
+
+                    // Dependencies of non-Dev assets are always included, even if they're in Dev
+                    string[] dependencies = AssetDatabase.GetDependencies(assetPath, recursive: true);
+                    foreach (string dep in dependencies)
+                    {
+                        if (dep.StartsWith("Assets/", StringComparison.OrdinalIgnoreCase))
+                            allPaths.Add(dep); // no Dev skip here
+                    }
                 }
             }
 
@@ -150,6 +163,14 @@ namespace MVHS
                 // Skip folders theselves
                 if (AssetDatabase.IsValidFolder(assetPath))
                     continue;
+
+                // Skip assets in excluded folders (third-party libraries keep their own layout).
+                // This also covers libraries pulled in as dependencies of the student's own assets.
+                if (AssetPipelineConfig.IsValidatorExcluded(assetPath))
+                {
+                    results.excludedCount++;
+                    continue;
+                }
 
                 string requiredFolder = "";
                 ValidateResult validateResult = validatorRules.Validate(assetPath);
@@ -186,7 +207,7 @@ namespace MVHS
             // Sort: failures first
             results.dependencyResults.Sort((a, b) => b.status.CompareTo(a.status));
 
-            Debug.Log($"[AssetValidator] Scan Complete {projectAssetPaths.Count} dependencies, {results.failCount} violation(s).");
+            Debug.Log($"[AssetValidator] Scan Complete {projectAssetPaths.Count} dependencies, {results.failCount} violation(s), {results.excludedCount} skipped (excluded folders).");
 
             return results;
         }
