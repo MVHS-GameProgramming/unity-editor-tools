@@ -6,7 +6,7 @@ All tools live under `Assets/Editor/MVHS/` and share a common configuration thro
 
 ## Setup
  
-The tools depend on a specific repository layout and on the `.gitignore` that comes with each release. Set both up before you import the tools.
+The tools depend on a specific repository layout and on the `.gitignore` and `.gitattributes` that comes with each release. Set both up before you import the tools.
 
 ### Repository layout
  
